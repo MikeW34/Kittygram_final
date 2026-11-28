@@ -8,6 +8,31 @@ on:
 jobs:
   tests:
     runs-on: ubuntu-latest
+    
+    # 👇 ДОБАВЛЯЕМ СЕРВИС БАЗЫ ДАННЫХ
+    services:
+      postgres:
+        image: postgres:13
+        env:
+          POSTGRES_DB: kittygram
+          POSTGRES_USER: kittygram_user
+          POSTGRES_PASSWORD: kittygram_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    # 👇 ДОБАВЛЯЕМ ПЕРЕМЕННЫЕ ОКРУЖЕНИЯ ДЛЯ ТЕСТОВ
+    env:
+      POSTGRES_DB: kittygram
+      POSTGRES_USER: kittygram_user
+      POSTGRES_PASSWORD: kittygram_password
+      DB_HOST: localhost # В CI база доступна на localhost
+      DB_PORT: 5432
+
     steps:
       - name: Check out code
         uses: actions/checkout@v3
@@ -26,69 +51,13 @@ jobs:
       - name: Lint with ruff
         run: ruff check backend/
         
-      # Тесты бэкенда (мы выяснили, что они запускаются через manage.py test)
       - name: Test backend
         run: |
           cd backend
           python manage.py test
         
-      # Тесты фронтенда
       - name: Test frontend
         run: |
           cd frontend
           npm install
           npm test -- --watchAll=false
-
-  build_and_push_to_docker_hub:
-    name: Push Docker image to DockerHub
-    runs-on: ubuntu-latest
-    needs: tests
-    steps:
-      - name: Check out the repo
-        uses: actions/checkout@v3
-        
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v2
-        
-      - name: Login to Docker 
-        uses: docker/login-action@v2
-        with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
-          
-      # Сборка и пуш бэкенда
-      - name: Push backend to DockerHub
-        uses: docker/build-push-action@v4
-        with:
-          context: ./backend/
-          push: true
-          tags: ${{ secrets.DOCKER_USERNAME }}/kittygram_backend:latest
-          
-      # Сборка и пуш фронтенда
-      - name: Push frontend to DockerHub
-        uses: docker/build-push-action@v4
-        with:
-          context: ./frontend/
-          push: true
-          tags: ${{ secrets.DOCKER_USERNAME }}/kittygram_frontend:latest
-          
-      # Сборка и пуш gateway (nginx)
-      - name: Push gateway to DockerHub
-        uses: docker/build-push-action@v4
-        with:
-          context: ./nginx/
-          push: true
-          tags: ${{ secrets.DOCKER_USERNAME }}/kittygram_gateway:latest
-
-  send_message:
-    runs-on: ubuntu-latest
-    needs: build_and_push_to_docker_hub
-    steps:
-      - name: Send message to Telegram
-        uses: appleboy/telegram-action@master
-        with:
-          to: ${{ secrets.TELEGRAM_TO }}
-          token: ${{ secrets.TELEGRAM_TOKEN }}
-          message: |
-            Workflow Kittygram успешно завершён!
-            Образы обновлены на Docker Hub.
