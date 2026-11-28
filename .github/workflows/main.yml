@@ -5,6 +5,12 @@ on:
     branches:
       - main
 
+# 👇 ДОБАВЛЯЕМ ЭТОТ БЛОК
+permissions:
+  contents: read
+  packages: write
+
+
 jobs:
   tests:
     runs-on: ubuntu-latest
@@ -31,36 +37,25 @@ jobs:
       DB_PORT: 5432
 
     steps:
-      - name: Check out code
-        uses: actions/checkout@v3
-      
-      - name: Set up Python
-        uses: actions/setup-python@v4
+      - uses: actions/checkout@v3
+      - uses: actions/setup-python@v4
         with:
           python-version: 3.12
-          
-      - name: Install dependencies
-        run: |
+      - run: |
           python -m pip install --upgrade pip
           pip install ruff
           pip install -r backend/requirements.txt
-          
-      - name: Lint with ruff
-        run: ruff check backend/
-        
-      - name: Test backend
-        run: |
+      - run: ruff check backend/
+      - run: |
           cd backend
           python manage.py test
-        
-      - name: Test frontend
-        run: |
+      - run: |
           cd frontend
           npm install
           npm test -- --watchAll=false
 
-  build_and_push_to_docker_hub:
-    name: Push Docker image to DockerHub
+ build_and_push_to_ghcr:
+    name: Push Docker image to GHCR
     runs-on: ubuntu-latest
     needs: tests
     steps:
@@ -70,37 +65,44 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v2
 
-      - name: Login to Docker
-        env:
-          DH_USER: ${{ secrets.DOCKER_USERNAME }}
-          DH_TOKEN: ${{ secrets.DOCKER_PASSWORD }}
-        run: |
-          printf '%s' "$DH_TOKEN" | docker login docker.io -u "$DH_USER" --password-stdin
-          
-      - name: Push backend to DockerHub
+      # Логин в GitHub Container Registry (используем встроенный токен)
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Сборка и пуш бэкенда
+      - name: Push backend to GHCR
         uses: docker/build-push-action@v4
         with:
           context: ./backend/
           push: true
-          tags: ${{ secrets.DOCKER_USERNAME }}/kittygram_backend:latest
+          # ВАЖНО: Имя образа должно быть в нижнем регистре. 
+          # github.repository_owner автоматически подставит ваш ник.
+          tags: ghcr.io/${{ github.repository_owner }}/kittygram_backend:latest
           
-      - name: Push frontend to DockerHub
+      # Сборка и пуш фронтенда
+      - name: Push frontend to GHCR
         uses: docker/build-push-action@v4
         with:
           context: ./frontend/
           push: true
-          tags: ${{ secrets.DOCKER_USERNAME }}/kittygram_frontend:latest
+          tags: ghcr.io/${{ github.repository_owner }}/kittygram_frontend:latest
           
-      - name: Push gateway to DockerHub
+      # Сборка и пуш gateway (nginx)
+      - name: Push gateway to GHCR
         uses: docker/build-push-action@v4
         with:
           context: ./nginx/
           push: true
-          tags: ${{ secrets.DOCKER_USERNAME }}/kittygram_gateway:latest
+          tags: ghcr.io/${{ github.repository_owner }}/kittygram_gateway:latest
 
   send_message:
     runs-on: ubuntu-latest
-    needs: build_and_push_to_docker_hub
+    # 👇 МЕНЯЕМ ЗДЕСЬ
+    needs: build_and_push_to_ghcr 
     steps:
       - name: Send message to Telegram
         uses: appleboy/telegram-action@master
@@ -109,4 +111,4 @@ jobs:
           token: ${{ secrets.TELEGRAM_TOKEN }}
           message: |
             Workflow Kittygram успешно завершён!
-            Образы обновлены на Docker Hub.
+            Образы обновлены в GitHub Container Registry.
