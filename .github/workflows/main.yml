@@ -75,21 +75,22 @@ jobs:
         with:
           context: ./backend/
           push: true
-          tags: ghcr.io/${{ github.repository_owner }}/kittygram_backend:latest
+          # toLower() приводит имя пользователя к нижнему регистру
+          tags: ghcr.io/${{ toLower(github.repository_owner) }}/kittygram_backend:latest
           
       - name: Push frontend to GHCR
         uses: docker/build-push-action@v4
         with:
           context: ./frontend/
           push: true
-          tags: ghcr.io/${{ github.repository_owner }}/kittygram_frontend:latest
+          tags: ghcr.io/${{ toLower(github.repository_owner) }}/kittygram_frontend:latest
           
       - name: Push gateway to GHCR
         uses: docker/build-push-action@v4
         with:
           context: ./nginx/
           push: true
-          tags: ghcr.io/${{ github.repository_owner }}/kittygram_gateway:latest
+          tags: ghcr.io/${{ toLower(github.repository_owner) }}/kittygram_gateway:latest
 
   send_message:
     runs-on: ubuntu-latest
