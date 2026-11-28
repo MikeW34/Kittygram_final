@@ -5,11 +5,9 @@ on:
     branches:
       - main
 
-# 👇 ДОБАВЛЯЕМ ЭТОТ БЛОК
 permissions:
   contents: read
   packages: write
-
 
 jobs:
   tests:
@@ -54,7 +52,7 @@ jobs:
           npm install
           npm test -- --watchAll=false
 
- build_and_push_to_ghcr:
+  build_and_push_to_ghcr:
     name: Push Docker image to GHCR
     runs-on: ubuntu-latest
     needs: tests
@@ -65,7 +63,6 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v2
 
-      # Логин в GitHub Container Registry (используем встроенный токен)
       - name: Login to GHCR
         uses: docker/login-action@v3
         with:
@@ -73,17 +70,13 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Сборка и пуш бэкенда
       - name: Push backend to GHCR
         uses: docker/build-push-action@v4
         with:
           context: ./backend/
           push: true
-          # ВАЖНО: Имя образа должно быть в нижнем регистре. 
-          # github.repository_owner автоматически подставит ваш ник.
           tags: ghcr.io/${{ github.repository_owner }}/kittygram_backend:latest
           
-      # Сборка и пуш фронтенда
       - name: Push frontend to GHCR
         uses: docker/build-push-action@v4
         with:
@@ -91,7 +84,6 @@ jobs:
           push: true
           tags: ghcr.io/${{ github.repository_owner }}/kittygram_frontend:latest
           
-      # Сборка и пуш gateway (nginx)
       - name: Push gateway to GHCR
         uses: docker/build-push-action@v4
         with:
@@ -101,7 +93,6 @@ jobs:
 
   send_message:
     runs-on: ubuntu-latest
-    # 👇 МЕНЯЕМ ЗДЕСЬ
     needs: build_and_push_to_ghcr 
     steps:
       - name: Send message to Telegram
