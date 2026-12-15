@@ -58,7 +58,9 @@ jobs:
     needs: tests
     steps:
       - name: Check out the repo
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
         
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v2
@@ -73,7 +75,9 @@ jobs:
           DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
           DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
         run: |
-          printf '%s' "$DOCKER_PASSWORD" | docker login docker.io -u "$DOCKER_USERNAME" --password-stdin
+          USER=$(printf '%s' "$DOCKER_USERNAME" | tr -d '\n\r')
+          PASS=$(printf '%s' "$DOCKER_PASSWORD" | tr -d '\n\r')
+          printf '%s' "$PASS" | docker login docker.io -u "$USER" --password-stdin
 
       - name: Push backend to GHCR
         uses: docker/build-push-action@v4
