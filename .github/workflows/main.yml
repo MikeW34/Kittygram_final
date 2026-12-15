@@ -64,7 +64,8 @@ jobs:
         
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v2
-
+      - name: Set lowercase owner
+        run: echo "OWNER_LC=$(echo ${{ github.repository_owner }} | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
       # 👇 ДОБАВЛЯЕМ ШАГ ДЛЯ ПРЕОБРАЗОВАНИЯ В НИЖНИЙ РЕГИСТР
       - name: Convert owner to lowercase
         run: |
@@ -82,10 +83,9 @@ jobs:
       - name: Push backend to GHCR
         uses: docker/build-push-action@v4
         with:
-          context: ./backend/
+          context: ./backend
           push: true
-          # 👇 ИСПОЛЬЗУЕМ ПЕРЕМЕННУЮ ВМЕСТО toLower()
-          tags: ${{ secrets.DOCKER_USERNAME }}/kittygram_backend:latest
+          tags: ${{ env.OWNER_LC }}/kittygram_backend:latest
           
       - name: Push frontend to GHCR
         uses: docker/build-push-action@v4
